@@ -63,9 +63,15 @@ export async function searchCity(q) {
 }
 
 const HOURLY = 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index,is_day';
+// Several forecast models, and for each hour the middle value (median) of
+// their temperatures, wind and rain amount: one model that runs cold or warm
+// on a given morning can't drag the number with it. Open-Meteo's own pick
+// ('best_match') adds the weather icon, day/night and UV, and a vote.
+const MODELS = ['best_match', 'ecmwf_ifs025', 'icon_seamless', 'gfs_seamless', 'meteofrance_seamless', 'ukmo_seamless'];
+const MEDIAN = ['temperature_2m', 'apparent_temperature', 'precipitation_probability', 'precipitation', 'wind_speed_10m', 'wind_gusts_10m'];
 
 export async function fetchForecast({ lat, lon }) {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${HOURLY}&timezone=auto&past_days=7&forecast_days=3`; // past week: baseline for "unusual"
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${HOURLY}&models=${MODELS.join(',')}&timezone=auto&past_days=7&forecast_days=3`; // past week: baseline for "unusual"
   try {
     const r = await fetch(url);
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -79,22 +85,36 @@ export async function fetchForecast({ lat, lon }) {
   }
 }
 
+function median(vals) {
+  const v = vals.filter((x) => x != null && !Number.isNaN(x)).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+}
+
 // → { 'YYYY-MM-DD': [ {hour, temp, feels, pop, precip, code, wind, gust, uv, day} ] }
 function parse(j) {
   const h = j.hourly, out = {};
+  // with several models each field comes per model: temperature_2m_ecmwf_ifs025 …
+  const col = (name, model) => h[`${name}_${model}`] ?? (model === 'best_match' ? h[name] : undefined);
+  const mid = (name, i) => median(MODELS.map((m) => col(name, m)?.[i]));
+  const best = (name, i) => col(name, 'best_match')?.[i] ?? median(MODELS.map((m) => col(name, m)?.[i]));
   h.time.forEach((t, i) => {
     const [date, hm] = t.split('T');
+    const temp = mid('temperature_2m', i);
+    if (temp == null) return;
+    const round1 = (x) => (x == null ? x : Math.round(x * 10) / 10);
     (out[date] ||= []).push({
       hour: parseInt(hm, 10),
-      temp: h.temperature_2m[i],
-      feels: h.apparent_temperature[i] ?? h.temperature_2m[i],
-      pop: h.precipitation_probability[i] ?? 0,
-      precip: h.precipitation[i] ?? 0,
-      code: h.weather_code[i] ?? 0,
-      wind: h.wind_speed_10m[i] ?? 0,
-      gust: h.wind_gusts_10m?.[i] ?? 0,
-      uv: h.uv_index[i] ?? 0,
-      day: h.is_day[i] ?? 1,
+      temp: round1(temp),
+      feels: round1(mid('apparent_temperature', i) ?? temp),
+      pop: Math.round(mid('precipitation_probability', i) ?? 0),
+      precip: round1(mid('precipitation', i) ?? 0),
+      code: best('weather_code', i) ?? 0,
+      wind: round1(mid('wind_speed_10m', i) ?? 0),
+      gust: round1(mid('wind_gusts_10m', i) ?? 0),
+      uv: best('uv_index', i) ?? 0,
+      day: best('is_day', i) ?? 1,
     });
   });
   return out;
