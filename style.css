@@ -319,10 +319,10 @@ legend { font-weight: 700; padding: 0 6px; }
 .kcol-dots i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink); }
 .kcol.open .lv-chev { transform: rotate(180deg); }
 .kcol-b { padding: 4px 10px 10px; border-top: 1px dashed var(--edge); }
-.kcol-g { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
-.panel .gar { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 13px; line-height: 1.1; border-radius: 12px; }
+.kcol-g { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.panel .gar { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 1px; font-size: 12px; line-height: 1.1; border-radius: 12px; }
 .panel .gar.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; background: #fff6ec; }
-.gar svg { width: 34px; height: 34px; }
+.gar svg { width: 30px; height: 30px; }
 .panel .kcol-sw { justify-content: center; margin-bottom: 0; gap: 6px; flex-wrap: nowrap; }
 .kcol-sw .sw { width: 36px; height: 36px; flex: none; }
 .add { width: 100%; margin-top: 8px; }

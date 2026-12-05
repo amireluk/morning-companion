@@ -1,6 +1,6 @@
 import { searchCity } from './weather.js';
 import { newKid, MAX_KIDS } from './store.js';
-import { SKINS, HAIRS, SHIRT_COLORS, PANTS_COLORS, COAT_COLORS, drawKid, hairStyleOf, itemIcon, colorOf } from './art.js';
+import { SKINS, HAIRS, SHIRT_COLORS, PANTS_COLORS, SWEAT_COLORS, COAT_COLORS, drawKid, hairStyleOf, itemIcon, colorOf } from './art.js';
 import { LEVEL_NAMES, LEVEL_COLORS, defaultRules, normalizeRules } from './outfit.js';
 
 const hourOpts = (sel, from, to) => {
@@ -15,6 +15,7 @@ const GARMENTS = [
   ['tee', 'color', SHIRT_COLORS, 'חולצה קצרה', PREVIEW],
   ['longsleeve', 'color2', SHIRT_COLORS, 'חולצה ארוכה', { ...PREVIEW, shirt: 'longsleeve' }],
   ['pants', 'pants', PANTS_COLORS, 'מכנסיים', PREVIEW],
+  ['sweatshirt', 'sweat', SWEAT_COLORS, 'סווטשירט', { ...PREVIEW, layers: ['sweatshirt'] }],
   ['coat', 'coat', COAT_COLORS, 'מעיל', { ...PREVIEW, shirt: 'longsleeve', layers: ['coat'] }],
 ];
 const byColor = (f) => GARMENTS.some((g) => g[1] === f);
