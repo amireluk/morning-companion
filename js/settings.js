@@ -10,6 +10,7 @@ const hourOpts = (sel, from, to) => {
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const PREVIEW = { shirt: 'tee', bottom: 'pants', shoes: 'sneakers', layers: [], acc: [] };
+const byColor = (f) => f === 'color' || f === 'color2';
 
 export function openSettings(current, onSave) {
   const s = structuredClone(current);
@@ -19,13 +20,16 @@ export function openSettings(current, onSave) {
   document.body.appendChild(dlg);
 
   const close = () => dlg.remove();
+  // the preview wears whichever shirt colour was picked last
+  const longPrev = new Set();
+  const preview = (i) => (longPrev.has(i) ? { ...PREVIEW, shirt: 'longsleeve' } : PREVIEW);
 
   function kidHtml(k, i) {
     const swatches = (arr, sel, field) => arr.map((c, j) =>
-      `<button type="button" class="sw${(field === 'color' ? c === sel : j === sel) ? ' on' : ''}" style="background:${c}" data-k="${i}" data-f="${field}" data-v="${field === 'color' ? c : j}"></button>`).join('');
+      `<button type="button" class="sw${(byColor(field) ? c === sel : j === sel) ? ' on' : ''}" style="background:${c}" data-k="${i}" data-f="${field}" data-v="${byColor(field) ? c : j}"></button>`).join('');
     const baby = k.look === 'baby'; // toddlers need no age
     return `<div class="kid-edit">
-      <div class="kid-prev">${drawKid(k, PREVIEW)}</div>
+      <div class="kid-prev">${drawKid(k, preview(i))}</div>
       <div class="kid-fields">
         <label>שם <input data-k="${i}" data-f="name" value="${esc(k.name)}"></label>
         <div class="row">${[['boy', 'ילד'], ['girl', 'ילדה'], ['baby', 'פעוט']].map(([v, t]) =>
@@ -35,7 +39,8 @@ export function openSettings(current, onSave) {
           `<button type="button" class="pill${hairStyleOf(k) === v ? ' on' : ''}" data-k="${i}" data-f="hairStyle" data-v="${v}">${t}</button>`).join('')}</div>`}
         <div class="row"><span>עור</span>${swatches(SKINS, k.skin, 'skin')}</div>
         <div class="row"><span>שיער</span>${swatches(HAIRS, k.hair, 'hair')}</div>
-        <div class="row"><span>חולצה</span>${swatches(SHIRT_COLORS, k.color, 'color')}</div>
+        <div class="row"><span>חולצה קצרה</span>${swatches(SHIRT_COLORS, k.color, 'color')}</div>
+        <div class="row"><span>חולצה ארוכה</span>${swatches(SHIRT_COLORS, k.color2 || k.color, 'color2')}</div>
         ${s.kids.length > 1 ? `<button type="button" class="remove" data-remove="${i}">הסרה</button>` : ''}
       </div></div>`;
   }
@@ -174,7 +179,7 @@ export function openSettings(current, onSave) {
       return draw();
     }
     if (b.classList.contains('add')) { s.kids.push(newKid(s.kids.length)); return draw(); }
-    if (b.dataset.remove != null) { s.kids.splice(+b.dataset.remove, 1); return draw(); }
+    if (b.dataset.remove != null) { s.kids.splice(+b.dataset.remove, 1); longPrev.clear(); return draw(); }
     if (b.dataset.loc) {
       s.location = b.dataset.loc === 'auto' ? { ...s.location, mode: 'auto' } : { ...s.location, mode: 'manual' };
       return draw();
@@ -187,6 +192,8 @@ export function openSettings(current, onSave) {
     if (b.dataset.k != null && b.dataset.f) {
       const k = s.kids[+b.dataset.k], f = b.dataset.f;
       k[f] = f === 'skin' || f === 'hair' ? +b.dataset.v : b.dataset.v;
+      if (f === 'color') longPrev.delete(+b.dataset.k);
+      if (f === 'color2') longPrev.add(+b.dataset.k);
       if (f === 'look') k.age = k.look === 'baby' ? 1 : Math.max(3, k.age ?? 5);
       syncNames();
       draw();
@@ -202,7 +209,7 @@ export function openSettings(current, onSave) {
       k[f] = f === 'name' ? el.value.trim() : Number(el.value);
       if (f === 'age') { // refresh this kid's preview only (see openWelcome)
         const prev = dlg.querySelectorAll('.kid-edit .kid-prev')[+el.dataset.k];
-        if (prev) prev.innerHTML = drawKid(k, PREVIEW);
+        if (prev) prev.innerHTML = drawKid(k, preview(+el.dataset.k));
       }
     } else {
       s[f] = Number(el.value);

@@ -332,10 +332,14 @@ function babyFeet(kind, skin) {
   return s;
 }
 
+// long sleeves may have their own colour; falls back to the T-shirt colour
+export const shirtColorOf = (child, shirt) =>
+  (shirt === 'longsleeve' && child.color2) || child.color || SHIRT_COLORS[0];
+
 function drawBaby(child, outfit, opts) {
   const skin = SKINS[Math.min(child.skin ?? 0, SKINS.length - 1)];
   const hair = HAIRS[child.hair] ?? HAIRS[0];
-  const shirtColor = child.color || SHIRT_COLORS[0];
+  const shirtColor = shirtColorOf(child, outfit.shirt);
   const layers = outfit.layers || [];
   const acc = outfit.acc || [];
   const has = (k) => layers.includes(k) || acc.includes(k);
@@ -421,14 +425,14 @@ function drawBaby(child, outfit, opts) {
 
 /**
  * Draw the kid wearing an outfit.
- * child: { look: 'boy'|'girl', skin, hair, color }
+ * child: { look: 'boy'|'girl'|'baby', skin, hair, color, color2? }
  * outfit: { shirt, bottom, shoes, layers: [], acc: [] }
  */
 export function drawKid(child, outfit, opts = {}) {
   if (isBaby(child)) return drawBaby(child, outfit, opts);
   const skin = SKINS[Math.min(child.skin ?? 0, SKINS.length - 1)];
   const hair = HAIRS[child.hair] ?? HAIRS[0];
-  const shirtColor = child.color || SHIRT_COLORS[0];
+  const shirtColor = shirtColorOf(child, outfit.shirt);
   const layers = outfit.layers || [];
   const acc = outfit.acc || [];
   const has = (k) => layers.includes(k) || acc.includes(k);
