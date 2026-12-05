@@ -334,11 +334,11 @@ function babyFeet(kind, skin) {
 }
 
 // a kid's chosen colour for a garment (undefined for items with a fixed colour):
-// long sleeves fall back to the T-shirt colour, pants/shorts/coat to the default
+// one colour for both shirts and one for pants/shorts; unset → the default
 export function colorOf(child, item) {
   if (!child) return undefined;
   if (item === 'tee') return child.color || SHIRT_COLORS[0];
-  if (item === 'longsleeve') return child.color2 || child.color || SHIRT_COLORS[0];
+  if (item === 'longsleeve') return child.color || SHIRT_COLORS[0]; // one shirt colour for both
   if (item === 'pants' || item === 'shorts') return child.pants || COLORS[item];
   if (item === 'coat') return child.coat || COLORS.coat;
   if (item === 'sweatshirt') return child.sweat || COLORS.sweatshirt;
@@ -436,7 +436,7 @@ function drawBaby(child, outfit, opts) {
 
 /**
  * Draw the kid wearing an outfit.
- * child: { look: 'boy'|'girl'|'baby', skin, hair, color, color2?, pants?, sweat?, coat? }
+ * child: { look: 'boy'|'girl'|'baby', skin, hair, color, pants?, sweat?, coat? }
  * outfit: { shirt, bottom, shoes, layers: [], acc: [] }
  */
 export function drawKid(child, outfit, opts = {}) {

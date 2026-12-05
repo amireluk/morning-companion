@@ -12,8 +12,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const PREVIEW = { shirt: 'tee', bottom: 'pants', shoes: 'sneakers', layers: [], acc: [] };
 // garments whose colour each kid can pick: [id, kid field, palette, label, preview outfit]
 const GARMENTS = [
-  ['tee', 'color', SHIRT_COLORS, 'חולצה קצרה', PREVIEW],
-  ['longsleeve', 'color2', SHIRT_COLORS, 'חולצה ארוכה', { ...PREVIEW, shirt: 'longsleeve' }],
+  ['tee', 'color', SHIRT_COLORS, 'חולצה', PREVIEW],
   ['pants', 'pants', PANTS_COLORS, 'מכנסיים', PREVIEW],
   ['sweatshirt', 'sweat', SWEAT_COLORS, 'סווטשירט', { ...PREVIEW, layers: ['sweatshirt'] }],
   ['coat', 'coat', COAT_COLORS, 'מעיל', { ...PREVIEW, shirt: 'longsleeve', layers: ['coat'] }],
