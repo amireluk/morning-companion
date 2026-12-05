@@ -1,6 +1,6 @@
 import { searchCity } from './weather.js';
 import { newKid, MAX_KIDS } from './store.js';
-import { SKINS, HAIRS, SHIRT_COLORS, drawKid, hairStyleOf, itemIcon } from './art.js';
+import { SKINS, HAIRS, SHIRT_COLORS, PANTS_COLORS, COAT_COLORS, drawKid, hairStyleOf, itemIcon, colorOf } from './art.js';
 import { LEVEL_NAMES, LEVEL_COLORS, defaultRules, normalizeRules } from './outfit.js';
 
 const hourOpts = (sel, from, to) => {
@@ -10,7 +10,15 @@ const hourOpts = (sel, from, to) => {
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const PREVIEW = { shirt: 'tee', bottom: 'pants', shoes: 'sneakers', layers: [], acc: [] };
-const byColor = (f) => f === 'color' || f === 'color2';
+// garments whose colour each kid can pick: [id, kid field, palette, label, preview outfit]
+const GARMENTS = [
+  ['tee', 'color', SHIRT_COLORS, 'חולצה קצרה', PREVIEW],
+  ['longsleeve', 'color2', SHIRT_COLORS, 'חולצה ארוכה', { ...PREVIEW, shirt: 'longsleeve' }],
+  ['pants', 'pants', PANTS_COLORS, 'מכנסיים', PREVIEW],
+  ['coat', 'coat', COAT_COLORS, 'מעיל', { ...PREVIEW, shirt: 'longsleeve', layers: ['coat'] }],
+];
+const byColor = (f) => GARMENTS.some((g) => g[1] === f);
+const CHEV = '<svg class="lv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export function openSettings(current, onSave) {
   const s = structuredClone(current);
@@ -20,9 +28,25 @@ export function openSettings(current, onSave) {
   document.body.appendChild(dlg);
 
   const close = () => dlg.remove();
-  // the preview wears whichever shirt colour was picked last
-  const longPrev = new Set();
-  const preview = (i) => (longPrev.has(i) ? { ...PREVIEW, shirt: 'longsleeve' } : PREVIEW);
+  // clothes colours: a collapsed section per kid; inside, pick a garment, then
+  // its colour. The preview wears the garment being edited.
+  const colorsOpen = new Set();
+  const garSel = {}; // kid index -> garment id
+  const garOf = (i) => GARMENTS.find((g) => g[0] === garSel[i]) || GARMENTS[0];
+  const preview = (i) => (colorsOpen.has(i) ? garOf(i)[4] : PREVIEW);
+
+  function colorsHtml(k, i, swatches) {
+    const open = colorsOpen.has(i), [gid, field, pal] = garOf(i);
+    const dots = GARMENTS.map(([id]) => `<i style="background:${colorOf(k, id)}"></i>`).join('');
+    return `<div class="kcol${open ? ' open' : ''}">
+      <button type="button" class="kcol-h" data-colors="${i}" aria-expanded="${open}"><span>צבעי בגדים</span><span class="kcol-dots">${dots}</span>${CHEV}</button>
+      ${open ? `<div class="kcol-b">
+        <div class="kcol-g">${GARMENTS.map(([id, , , t]) =>
+          `<button type="button" class="gar${id === gid ? ' on' : ''}" data-k="${i}" data-gar="${id}">${itemIcon(id, colorOf(k, id))}<span>${t}</span></button>`).join('')}</div>
+        <div class="row kcol-sw">${swatches(pal, colorOf(k, gid), field)}</div>
+      </div>` : ''}
+    </div>`;
+  }
 
   function kidHtml(k, i) {
     const swatches = (arr, sel, field) => arr.map((c, j) =>
@@ -39,8 +63,7 @@ export function openSettings(current, onSave) {
           `<button type="button" class="pill${hairStyleOf(k) === v ? ' on' : ''}" data-k="${i}" data-f="hairStyle" data-v="${v}">${t}</button>`).join('')}</div>`}
         <div class="row"><span>עור</span>${swatches(SKINS, k.skin, 'skin')}</div>
         <div class="row"><span>שיער</span>${swatches(HAIRS, k.hair, 'hair')}</div>
-        <div class="row"><span>חולצה קצרה</span>${swatches(SHIRT_COLORS, k.color, 'color')}</div>
-        <div class="row"><span>חולצה ארוכה</span>${swatches(SHIRT_COLORS, k.color2 || k.color, 'color2')}</div>
+        ${colorsHtml(k, i, swatches)}
         ${s.kids.length > 1 ? `<button type="button" class="remove" data-remove="${i}">הסרה</button>` : ''}
       </div></div>`;
   }
@@ -48,6 +71,7 @@ export function openSettings(current, onSave) {
   // "temperatures and clothes": one row per feel level; tapping a row opens it
   // to edit its upper bound (stepper) and what to wear (icon toggles)
   const TINT = '#7ec8e3';
+  const ico = (ic) => itemIcon(ic, ic === 'tee' || ic === 'longsleeve' ? TINT : undefined);
   const deg = (t) => `<bdi dir="ltr">${t}°</bdi>`;
   const rangeText = (R, i) => {
     const last = R.levels.length - 1, lo = i ? R.levels[i - 1].max : null;
@@ -56,7 +80,7 @@ export function openSettings(current, onSave) {
   const wearIcons = (l) => [l.shirt === 'tee' ? 'tee' : 'longsleeve', l.bottom, l.shoes,
     ...(l.sweatshirt ? ['sweatshirt'] : []), ...(l.coat ? ['coat'] : []), ...(l.winter ? ['beanie'] : []), ...(l.cap ? ['cap'] : [])];
   const seg = (attrs, opts, v) => `<div class="seg">${opts.map(([o, t, ic]) =>
-    `<button type="button" class="seg-b${o === v ? ' on' : ''}" aria-pressed="${o === v}" ${attrs} data-v="${o}">${ic ? `<span class="seg-ic">${itemIcon(ic, TINT)}</span>` : ''}<span>${t}</span></button>`).join('')}</div>`;
+    `<button type="button" class="seg-b${o === v ? ' on' : ''}" aria-pressed="${o === v}" ${attrs} data-v="${o}">${ic ? `<span class="seg-ic">${ico(ic)}</span>` : ''}<span>${t}</span></button>`).join('')}</div>`;
   const stepper = (attrs, value, min, max, unit) =>
     `<div class="stepper"><button type="button" class="step" ${attrs} data-step="1" aria-label="יותר"${value >= max ? ' disabled' : ''}>+</button>` +
     `<span class="step-v"><bdi dir="ltr">${value}${unit}</bdi></span>` +
@@ -69,7 +93,7 @@ export function openSettings(current, onSave) {
     const bound = i === last
       ? `<div class="lv-line"><span class="lv-lab">טמפרטורה</span><span>${rangeText(R, i)}</span></div>`
       : (() => { const b = boundsOf(R, i); return `<div class="lv-line"><span class="lv-lab">עד</span>${stepper(`${a} data-lf="max"`, l.max, b.min, b.max, '°')}</div>`; })();
-    const chip = (f, ic, t) => `<button type="button" class="chip${l[f] ? ' on' : ''}" aria-pressed="${!!l[f]}" ${a} data-lf="${f}" data-toggle="1"><span class="seg-ic">${itemIcon(ic, TINT)}</span><span>${t}</span></button>`;
+    const chip = (f, ic, t) => `<button type="button" class="chip${l[f] ? ' on' : ''}" aria-pressed="${!!l[f]}" ${a} data-lf="${f}" data-toggle="1"><span class="seg-ic">${ico(ic)}</span><span>${t}</span></button>`;
     return `<div class="lv-body">${bound}
       <div class="lv-line"><span class="lv-lab">חולצה</span>${seg(`${a} data-lf="shirt"`, [['long', 'ארוכה', 'longsleeve'], ['tee', 'קצרה', 'tee']], l.shirt)}</div>
       <div class="lv-line"><span class="lv-lab">מכנס</span>${seg(`${a} data-lf="bottom"`, [['pants', 'ארוך', 'pants'], ['shorts', 'קצר', 'shorts']], l.bottom)}</div>
@@ -88,7 +112,7 @@ export function openSettings(current, onSave) {
         <button type="button" class="lv-head" data-open="${i}" aria-expanded="${open}">
           <span class="lv-dot"></span><span class="lv-name">${LEVEL_NAMES[i]}</span><span class="lv-rng">${rangeText(R, i)}</span>
           <svg class="lv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="lv-icons">${wearIcons(l).map((ic) => itemIcon(ic, TINT)).join('')}</span>
+          <span class="lv-icons">${wearIcons(l).map((ic) => ico(ic)).join('')}</span>
         </button>${open ? levelBody(R, i) : ''}</div>`;
     }).join('');
     return `<fieldset><legend>טמפרטורות ובגדים</legend>
@@ -179,7 +203,7 @@ export function openSettings(current, onSave) {
       return draw();
     }
     if (b.classList.contains('add')) { s.kids.push(newKid(s.kids.length)); return draw(); }
-    if (b.dataset.remove != null) { s.kids.splice(+b.dataset.remove, 1); longPrev.clear(); return draw(); }
+    if (b.dataset.remove != null) { s.kids.splice(+b.dataset.remove, 1); colorsOpen.clear(); return draw(); }
     if (b.dataset.loc) {
       s.location = b.dataset.loc === 'auto' ? { ...s.location, mode: 'auto' } : { ...s.location, mode: 'manual' };
       return draw();
@@ -189,11 +213,16 @@ export function openSettings(current, onSave) {
       s.location = { mode: 'manual', name: c.name, lat: c.lat, lon: c.lon };
       return draw();
     }
+    if (b.dataset.colors != null) {
+      const i = +b.dataset.colors;
+      colorsOpen.has(i) ? colorsOpen.delete(i) : colorsOpen.add(i);
+      syncNames();
+      return draw();
+    }
+    if (b.dataset.gar) { garSel[+b.dataset.k] = b.dataset.gar; syncNames(); return draw(); }
     if (b.dataset.k != null && b.dataset.f) {
       const k = s.kids[+b.dataset.k], f = b.dataset.f;
       k[f] = f === 'skin' || f === 'hair' ? +b.dataset.v : b.dataset.v;
-      if (f === 'color') longPrev.delete(+b.dataset.k);
-      if (f === 'color2') longPrev.add(+b.dataset.k);
       if (f === 'look') k.age = k.look === 'baby' ? 1 : Math.max(3, k.age ?? 5);
       syncNames();
       draw();

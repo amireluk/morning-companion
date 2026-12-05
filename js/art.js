@@ -8,6 +8,8 @@ const SW = 3; // outline width
 export const SKINS = ['#fbd9b8', '#e0ac7e', '#8f5c3c']; // light, medium, dark
 export const HAIRS = ['#3b2416', '#7a4a24', '#d9a441', '#1f1a17', '#b5522b'];
 export const SHIRT_COLORS = ['#ffcf3f', '#ff8fb1', '#7ec8e3', '#9ad97a', '#c79bf2', '#ff9f5a'];
+export const PANTS_COLORS = ['#4a6fa5', '#2f3b5c', '#8a8f98', '#c9a66b', '#5fae6e', '#3a3a3a'];
+export const COAT_COLORS = ['#7b5cd6', '#2f4a8a', '#d94f4f', '#3f8f6b', '#ff8fb1', '#f2b632'];
 
 export const COLORS = {
   sweatshirt: '#f08a4b',
@@ -194,8 +196,7 @@ function drawSweatshirt(hood = true) {
     `<circle cx="109" cy="204" r="3.5" fill="#ffffff" stroke="${O}" stroke-width="2"/><circle cx="131" cy="204" r="3.5" fill="#ffffff" stroke="${O}" stroke-width="2"/>`;
 }
 
-function drawCoat() {
-  const c = COLORS.coat;
+function drawCoat(c = COLORS.coat) {
   let s = shape(TORSO.coat, c);
   // puffy bands: highlight arc at the top of each band, seam at the bottom
   for (const y of [184, 220, 256, 292]) s += line(`M${80},${y} Q120,${y - 8} ${160},${y}`, shade(c, 0.28), 5, 'opacity="0.7"');
@@ -332,17 +333,25 @@ function babyFeet(kind, skin) {
   return s;
 }
 
-// long sleeves may have their own colour; falls back to the T-shirt colour
-export const shirtColorOf = (child, shirt) =>
-  (shirt === 'longsleeve' && child.color2) || child.color || SHIRT_COLORS[0];
+// a kid's chosen colour for a garment (undefined for items with a fixed colour):
+// long sleeves fall back to the T-shirt colour, pants/shorts/coat to the default
+export function colorOf(child, item) {
+  if (!child) return undefined;
+  if (item === 'tee') return child.color || SHIRT_COLORS[0];
+  if (item === 'longsleeve') return child.color2 || child.color || SHIRT_COLORS[0];
+  if (item === 'pants' || item === 'shorts') return child.pants || COLORS[item];
+  if (item === 'coat') return child.coat || COLORS.coat;
+  return undefined;
+}
 
 function drawBaby(child, outfit, opts) {
   const skin = SKINS[Math.min(child.skin ?? 0, SKINS.length - 1)];
   const hair = HAIRS[child.hair] ?? HAIRS[0];
-  const shirtColor = shirtColorOf(child, outfit.shirt);
+  const shirtColor = colorOf(child, outfit.shirt);
   const layers = outfit.layers || [];
   const acc = outfit.acc || [];
   const has = (k) => layers.includes(k) || acc.includes(k);
+  const coatC = colorOf(child, 'coat');
   const mood = opts.mood || 'ok';
   const girl = false; // toddlers: no hairstyle choice, one look
   let s = `<ellipse cx="120" cy="394" rx="70" ry="10" fill="#000" opacity="0.08"/>`;
@@ -353,7 +362,7 @@ function drawBaby(child, outfit, opts) {
   // legs, bottoms, feet
   s += limb(...B_LEG_L, 36, skin) + limb(...B_LEG_R, 36, skin);
   const shorts = outfit.bottom === 'shorts';
-  const bc = shorts ? COLORS.shorts : COLORS.pants;
+  const bc = colorOf(child, outfit.bottom);
   s += partial(...B_LEG_L, shorts ? 0.3 : 0.92, 42, bc) + partial(...B_LEG_R, shorts ? 0.3 : 0.92, 42, bc);
   s += shape(B_SEAT, bc); // round nappy bump under the bottoms
   s += babyFeet(outfit.shoes, skin);
@@ -367,7 +376,7 @@ function drawBaby(child, outfit, opts) {
     s += limb(...arm, 24, skin);
     s += partial(...arm, outfit.shirt === 'tee' ? 0.32 : 0.84, 26, shirtColor);
     if (has('sweatshirt')) s += partial(...arm, 0.8, 32, COLORS.sweatshirt) + seg(arm, 0.78, 0.88, 35, shade(COLORS.sweatshirt, -0.15));
-    if (has('coat')) for (const [f0, f1] of [[0, 0.4], [0.34, 0.72], [0.64, 0.92]]) s += seg(arm, f0, f1, 42, COLORS.coat);
+    if (has('coat')) for (const [f0, f1] of [[0, 0.4], [0.34, 0.72], [0.64, 0.92]]) s += seg(arm, f0, f1, 42, coatC);
     const [, , hx, hy] = arm;
     s += has('gloves')
       ? `<ellipse cx="${hx}" cy="${hy + 4}" rx="16" ry="18" fill="${COLORS.gloves}" stroke="${O}" stroke-width="${SW}"/>` +
@@ -392,7 +401,7 @@ function drawBaby(child, outfit, opts) {
       line('M112,184 L110,212 M128,184 L130,212', '#ffffff', 4);
   }
   if (has('coat')) {
-    const c = COLORS.coat;
+    const c = coatC;
     s += shape(B_COAT, c);
     for (const y of [214, 256]) s += line(`M62,${y} Q120,${y + 10} 178,${y}`, shade(c, -0.22), 3);
     for (const y of [196, 236, 278]) s += line(`M84,${y} Q120,${y - 8} 156,${y}`, shade(c, 0.28), 5, 'opacity="0.7"');
@@ -425,17 +434,18 @@ function drawBaby(child, outfit, opts) {
 
 /**
  * Draw the kid wearing an outfit.
- * child: { look: 'boy'|'girl'|'baby', skin, hair, color, color2? }
+ * child: { look: 'boy'|'girl'|'baby', skin, hair, color, color2?, pants?, coat? }
  * outfit: { shirt, bottom, shoes, layers: [], acc: [] }
  */
 export function drawKid(child, outfit, opts = {}) {
   if (isBaby(child)) return drawBaby(child, outfit, opts);
   const skin = SKINS[Math.min(child.skin ?? 0, SKINS.length - 1)];
   const hair = HAIRS[child.hair] ?? HAIRS[0];
-  const shirtColor = shirtColorOf(child, outfit.shirt);
+  const shirtColor = colorOf(child, outfit.shirt);
   const layers = outfit.layers || [];
   const acc = outfit.acc || [];
   const has = (k) => layers.includes(k) || acc.includes(k);
+  const coatC = colorOf(child, 'coat');
   const mood = opts.mood || 'ok';
 
   let s = '';
@@ -452,7 +462,7 @@ export function drawKid(child, outfit, opts = {}) {
 
   // legs + bottoms
   s += limb(...LEG_L, 24, skin) + limb(...LEG_R, 24, skin);
-  const bc = outfit.bottom === 'shorts' ? COLORS.shorts : COLORS.pants;
+  const bc = colorOf(child, outfit.bottom);
   const shorts = outfit.bottom === 'shorts';
   const bf = shorts ? 0.38 : 0.94;
   const bw = shorts ? 36 : 30;
@@ -476,7 +486,7 @@ export function drawKid(child, outfit, opts = {}) {
     }
     if (has('coat')) {
       // stacked round segments → puffy "sausage" sleeve
-      for (const [f0, f1] of [[0, 0.36], [0.3, 0.64], [0.58, 0.9]]) s += seg(arm, f0, f1, 40, COLORS.coat);
+      for (const [f0, f1] of [[0, 0.36], [0.3, 0.64], [0.58, 0.9]]) s += seg(arm, f0, f1, 40, coatC);
     }
     const [, , hx, hy] = arm;
     if (has('gloves')) {
@@ -494,7 +504,7 @@ export function drawKid(child, outfit, opts = {}) {
   s += drawTop(outfit.shirt, shirtColor, child.look);
   if (!has('sweatshirt') && !has('coat')) s += shape('M106,148 Q120,166 134,148 Z', skin);
   if (has('sweatshirt')) s += drawSweatshirt(!has('coat'));
-  if (has('coat')) s += drawCoat();
+  if (has('coat')) s += drawCoat(coatC);
   if (has('scarf')) s += drawScarf();
 
   // head
@@ -521,9 +531,9 @@ export function drawKid(child, outfit, opts = {}) {
 // ---------- item icons (viewBox 0 0 100 100) ----------
 
 const ICONS = {
-  tee: (c) => shape('M30,22 L42,16 Q50,26 58,16 L70,22 L88,38 L77,50 L68,43 L68,86 L32,86 L32,43 L23,50 L12,38 Z', c) +
+  tee: (c = SHIRT_COLORS[0]) => shape('M30,22 L42,16 Q50,26 58,16 L70,22 L88,38 L77,50 L68,43 L68,86 L32,86 L32,43 L23,50 L12,38 Z', c) +
     shape('M50,44 L53,51 L60,51 L54,56 L56,63 L50,59 L44,63 L46,56 L40,51 L47,51 Z', '#fff'),
-  longsleeve: (c) => shape('M32,18 L42,14 Q50,24 58,14 L68,18 L86,66 L75,70 L67,42 L67,88 L33,88 L33,42 L25,70 L14,66 Z', c) +
+  longsleeve: (c = SHIRT_COLORS[0]) => shape('M32,18 L42,14 Q50,24 58,14 L68,18 L86,66 L75,70 L67,42 L67,88 L33,88 L33,42 L25,70 L14,66 Z', c) +
     line('M35,50 L65,50 M35,62 L65,62 M35,74 L65,74', shade(c, 0.22), 5) +
     `<path d="M32,18 L42,14 Q50,24 58,14 L68,18 L86,66 L75,70 L67,42 L67,88 L33,88 L33,42 L25,70 L14,66 Z" fill="none" stroke="${O}" stroke-width="${SW}" stroke-linejoin="round"/>`,
   sweatshirt: () => shape('M30,26 Q24,2 50,2 Q76,2 70,26 Q50,36 30,26 Z', COLORS.sweatshirt) +
@@ -534,8 +544,7 @@ const ICONS = {
     shape('M24,68 L12,64 L9,73 L21,77 Z', shade(COLORS.sweatshirt, -0.15)) +
     shape('M38,58 L62,58 L65,76 L35,76 Z', shade(COLORS.sweatshirt, -0.08)) +
     line('M45,26 L44,44 M55,26 L56,44', '#ffffff', 3),
-  coat: () => {
-    const c = COLORS.coat;
+  coat: (c = COLORS.coat) => {
     let s = '';
     for (const [x1, x2] of [[26, 13], [74, 87]]) {
       s += limb(x1, 24, lerp(x1, x2, 0.5), 50, 17, c) + limb(lerp(x1, x2, 0.45), 46, x2, 76, 17, c);
@@ -547,9 +556,9 @@ const ICONS = {
     for (let x = 34; x <= 66; x += 8) s += `<circle cx="${x}" cy="${(12 + 7 * (1 - ((x - 50) / 16) ** 2)).toFixed(1)}" r="6" fill="#f7f3ea" stroke="${O}" stroke-width="2"/>`;
     return s;
   },
-  shorts: () => shape('M26,28 L74,28 L79,70 L55,70 L50,48 L45,70 L21,70 Z', COLORS.shorts),
-  pants: () => shape('M30,10 L70,10 L75,92 L56,92 L50,38 L44,92 L25,92 Z', COLORS.pants) +
-    line('M30,20 L70,20', shade(COLORS.pants, -0.2), 3),
+  shorts: (c = COLORS.shorts) => shape('M26,28 L74,28 L79,70 L55,70 L50,48 L45,70 L21,70 Z', c),
+  pants: (c = COLORS.pants) => shape('M30,10 L70,10 L75,92 L56,92 L50,38 L44,92 L25,92 Z', c) +
+    line('M30,20 L70,20', shade(c, -0.2), 3),
   sneakers: () => shape('M12,62 Q12,40 30,40 L46,40 Q52,52 68,53 Q88,55 90,68 L90,70 L12,70 Z', COLORS.sneakers) +
     shape('M10,68 L92,68 L92,74 Q92,80 86,80 L16,80 Q10,80 10,74 Z', '#fff') +
     line('M36,46 L44,52 M32,52 L40,58', '#fff', 3),
@@ -590,7 +599,7 @@ const ICONS = {
 export function itemIcon(name, color) {
   const fn = ICONS[name];
   if (!fn) return '';
-  return `<svg class="item-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${fn(color || SHIRT_COLORS[0])}</svg>`;
+  return `<svg class="item-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${fn(color || undefined)}</svg>`;
 }
 
 // ---------- weather icons (viewBox 0 0 100 100) ----------

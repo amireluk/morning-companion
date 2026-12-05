@@ -1,4 +1,4 @@
-import { drawKid, itemIcon, weatherIcon, shirtColorOf } from './art.js';
+import { drawKid, itemIcon, weatherIcon, colorOf } from './art.js';
 import { planOutfit, phasesOf, isRainy, levelIndex, LEVEL_NAMES, LEVEL_COLORS } from './outfit.js';
 import { resolveLocation, fetchForecast, dateKey, iconKind, demoDay } from './weather.js';
 import { load, save, isReader } from './store.js';
@@ -262,7 +262,7 @@ function scene(kids, plan, tomorrow, win) {
     const name = kid.name ? `<div class="fig-name" style="--c:${kid.color}">${esc(kid.name)}</div>` : '';
     return `<div class="fig" style="--h:${h}"><div class="fig-art">${drawKid(kid, m, { mood: m.mood })}</div>${name}</div>`;
   }).join('');
-  const card = (id) => `<div class="card">${itemIcon(id, kids[0] && shirtColorOf(kids[0], id))}<div class="clabel">${LABELS[id] || ''}</div></div>`;
+  const card = (id) => `<div class="card">${itemIcon(id, colorOf(kids[0], id))}<div class="clabel">${LABELS[id] || ''}</div></div>`;
   const worn = [m.shirt, m.bottom, m.shoes, ...m.layers, ...m.acc];
   const bag = !ph && plan.bag.length
     ? `<div class="bag"><div class="bag-title">לקחת איתך</div><div class="bag-items">${plan.bag.map(card).join('')}</div>` +
