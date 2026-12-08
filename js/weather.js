@@ -62,13 +62,13 @@ export async function searchCity(q) {
     .map(({ rank, ...c }) => c);
 }
 
-const HOURLY = 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index,is_day';
+const HOURLY = 'temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index,is_day';
 // Several forecast models, and for each hour the middle value (median) of
 // their temperatures, wind and rain amount: one model that runs cold or warm
 // on a given morning can't drag the number with it. Open-Meteo's own pick
 // ('best_match') adds the weather icon, day/night and UV, and a vote.
 const MODELS = ['best_match', 'ecmwf_ifs025', 'icon_seamless', 'gfs_seamless', 'meteofrance_seamless', 'ukmo_seamless'];
-const MEDIAN = ['temperature_2m', 'apparent_temperature', 'precipitation_probability', 'precipitation', 'wind_speed_10m', 'wind_gusts_10m'];
+const MEDIAN = ['temperature_2m', 'relative_humidity_2m', 'precipitation_probability', 'precipitation', 'wind_speed_10m', 'wind_gusts_10m'];
 
 export async function fetchForecast({ lat, lon }) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${HOURLY}&models=${MODELS.join(',')}&timezone=auto&past_days=7&forecast_days=3`; // past week: baseline for "unusual"
@@ -92,6 +92,29 @@ function median(vals) {
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 }
 
+// "Feels like" the way phones show it (US National Weather Service): wind chill
+// at 10° and below, heat index from 27° up, otherwise the air temperature.
+// (Open-Meteo's apparent_temperature uses the Australian formula, which runs
+// 3–5° colder than this in a mild, breezy Israeli winter.)
+export function feelsLike(t, windKmh, rh) {
+  if (t <= 10 && windKmh > 4.8) {
+    const v = windKmh ** 0.16;
+    return Math.min(t, 13.12 + 0.6215 * t - 11.37 * v + 0.3965 * t * v);
+  }
+  if (t >= 27) {
+    const f = t * 9 / 5 + 32;
+    let hi = 0.5 * (f + 61 + (f - 68) * 1.2 + rh * 0.094);
+    if (hi >= 80) {
+      hi = -42.379 + 2.04901523 * f + 10.14333127 * rh - 0.22475541 * f * rh - 0.00683783 * f * f -
+        0.05481717 * rh * rh + 0.00122874 * f * f * rh + 0.00085282 * f * rh * rh - 0.00000199 * f * f * rh * rh;
+      if (rh < 13 && f <= 112) hi -= ((13 - rh) / 4) * Math.sqrt((17 - Math.abs(f - 95)) / 17);
+      else if (rh > 85 && f <= 87) hi += ((rh - 85) / 10) * ((87 - f) / 5);
+    }
+    return Math.max(t, (hi - 32) * 5 / 9);
+  }
+  return t;
+}
+
 // → { 'YYYY-MM-DD': [ {hour, temp, feels, pop, precip, code, wind, gust, uv, day} ] }
 function parse(j) {
   const h = j.hourly, out = {};
@@ -107,7 +130,7 @@ function parse(j) {
     (out[date] ||= []).push({
       hour: parseInt(hm, 10),
       temp: round1(temp),
-      feels: round1(mid('apparent_temperature', i) ?? temp),
+      feels: round1(feelsLike(temp, mid('wind_speed_10m', i) ?? 0, mid('relative_humidity_2m', i) ?? 50)),
       pop: Math.round(mid('precipitation_probability', i) ?? 0),
       precip: round1(mid('precipitation', i) ?? 0),
       code: best('weather_code', i) ?? 0,
