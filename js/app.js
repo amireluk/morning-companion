@@ -1,6 +1,6 @@
 import { drawKid, itemIcon, weatherIcon, colorOf } from './art.js';
 import { planOutfit, phasesOf, isRainy, levelIndex, LEVEL_NAMES, LEVEL_COLORS } from './outfit.js';
-import { resolveLocation, fetchForecast, fetchNearest, MODEL_NAMES, dateKey, iconKind, demoDay } from './weather.js';
+import { resolveLocation, fetchForecast, fetchLand, MODEL_NAMES, dateKey, iconKind, demoDay } from './weather.js';
 import { load, save, isReader } from './store.js';
 import { openSettings } from './settings.js';
 import { computeAlerts, baselineOf } from './alerts.js';
@@ -74,7 +74,7 @@ async function refresh() {
     state.loc = await resolveLocation(settings.location);
     state.forecast = await fetchForecast(state.loc);
     state.error = null;
-    if (DEBUG) state.nearest = await fetchNearest(state.loc).catch(() => null);
+    if (DEBUG) state.land = await fetchLand(state.loc).catch(() => null);
   } catch (e) {
     state.error = e;
   }
@@ -83,17 +83,17 @@ async function refresh() {
 }
 
 // ?debug: each model's air temperature per hour, the median, wind, the
-// feels-like the app uses, and the median from the nearest (sea) grid cell
+// feels-like the app uses, and the median from the default (land) grid cell
 function debugPanel(day, key) {
-  const near = state.nearest?.[key];
+  const land = state.land?.[key];
   const f = (x) => (x == null ? '–' : Math.round(x));
   const rows = day.filter((h) => h.hour >= Math.max(0, settings.leaveHour - 2) && h.hour <= settings.returnHour).map((h) => {
-    const nh = near?.find((x) => x.hour === h.hour);
+    const nh = land?.find((x) => x.hour === h.hour);
     return `<tr><td>${h.hour}:00</td>${(h.models || []).map((t) => `<td>${f(t)}</td>`).join('')}` +
       `<td><b>${f(h.temp)}</b></td><td>${f(h.wind)}</td><td><b>${f(h.feels)}</b></td><td>${f(nh?.temp)}</td></tr>`;
   }).join('');
   return `<div class="debug-panel"><table><thead><tr><th>שעה</th>${MODEL_NAMES.map((m) => `<th>${m}</th>`).join('')}` +
-    `<th>חציון</th><th>רוח</th><th>מורגש</th><th>ים</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<th>חציון</th><th>רוח</th><th>מורגש</th><th>יבשה</th></tr></thead><tbody>${rows}</tbody></table>` +
     `<div class="debug-meta">${state.loc ? `${state.loc.lat.toFixed(3)}, ${state.loc.lon.toFixed(3)}` : ''} · ${key}</div></div>`;
 }
 

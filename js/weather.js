@@ -72,16 +72,18 @@ const MEDIAN = ['temperature_2m', 'relative_humidity_2m', 'precipitation_probabi
 
 export const MODEL_NAMES = ['אוטו', 'EC', 'ICON', 'GFS', 'FR', 'UK']; // ECMWF, DWD, NOAA, Météo-France, UK Met Office
 
-// Debug only (?debug): the same forecast from the grid cell nearest the point,
-// even if it's mostly sea (the default picks the nearest *land* cell).
-export async function fetchNearest({ lat, lon }) {
-  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${HOURLY}&models=${MODELS.join(',')}&cell_selection=nearest&timezone=auto&forecast_days=2`);
+// Debug only (?debug): the same forecast from Open-Meteo's default grid cell,
+// the nearest *land* cell — on the coast it runs cold on winter mornings.
+export async function fetchLand({ lat, lon }) {
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${HOURLY}&models=${MODELS.join(',')}&cell_selection=land&timezone=auto&forecast_days=2`);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return parse(await r.json());
 }
 
 export async function fetchForecast({ lat, lon }) {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${HOURLY}&models=${MODELS.join(',')}&timezone=auto&past_days=7&forecast_days=3`; // past week: baseline for "unusual"
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${HOURLY}&models=${MODELS.join(',')}&cell_selection=nearest&timezone=auto&past_days=7&forecast_days=3`; // past week: baseline for "unusual"
+  // cell_selection=nearest: the grid cell the point is in, even if part sea. The
+  // default (nearest land cell) put the coast inland: 7° on a 12° Tel Aviv morning.
   try {
     const r = await fetch(url);
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -130,7 +132,8 @@ function parse(j) {
   const h = j.hourly, out = {};
   // with several models each field comes per model: temperature_2m_ecmwf_ifs025 …
   const col = (name, model) => h[`${name}_${model}`] ?? (model === 'best_match' ? h[name] : undefined);
-  const mid = (name, i) => median(MODELS.map((m) => col(name, m)?.[i]));
+  // best_match is one of the others (ICON in Israel): leave it out so no model counts twice
+  const mid = (name, i) => median(MODELS.slice(1).map((m) => col(name, m)?.[i]));
   const best = (name, i) => col(name, 'best_match')?.[i] ?? median(MODELS.map((m) => col(name, m)?.[i]));
   h.time.forEach((t, i) => {
     const [date, hm] = t.split('T');
