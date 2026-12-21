@@ -70,6 +70,16 @@ const HOURLY = 'temperature_2m,relative_humidity_2m,precipitation_probability,pr
 const MODELS = ['best_match', 'ecmwf_ifs025', 'icon_seamless', 'gfs_seamless', 'meteofrance_seamless', 'ukmo_seamless'];
 const MEDIAN = ['temperature_2m', 'relative_humidity_2m', 'precipitation_probability', 'precipitation', 'wind_speed_10m', 'wind_gusts_10m'];
 
+export const MODEL_NAMES = ['אוטו', 'EC', 'ICON', 'GFS', 'FR', 'UK']; // ECMWF, DWD, NOAA, Météo-France, UK Met Office
+
+// Debug only (?debug): the same forecast from the grid cell nearest the point,
+// even if it's mostly sea (the default picks the nearest *land* cell).
+export async function fetchNearest({ lat, lon }) {
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${HOURLY}&models=${MODELS.join(',')}&cell_selection=nearest&timezone=auto&forecast_days=2`);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return parse(await r.json());
+}
+
 export async function fetchForecast({ lat, lon }) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${HOURLY}&models=${MODELS.join(',')}&timezone=auto&past_days=7&forecast_days=3`; // past week: baseline for "unusual"
   try {
@@ -138,6 +148,7 @@ function parse(j) {
       gust: round1(mid('wind_gusts_10m', i) ?? 0),
       uv: best('uv_index', i) ?? 0,
       day: best('is_day', i) ?? 1,
+      models: MODELS.map((m) => round1(col('temperature_2m', m)?.[i])), // for ?debug
     });
   });
   return out;

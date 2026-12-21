@@ -633,3 +633,10 @@ legend { font-weight: 700; padding: 0 6px; }
 .g-pop { font: 700 14px Fredoka, 'Varela Round', sans-serif; fill: #1f6fbf; text-anchor: middle; }
 .g-now { stroke: #e5534b; stroke-width: 3; stroke-dasharray: 6 5; stroke-linecap: round; }
 .g-now-t { font: 700 13px Fredoka, 'Varela Round', sans-serif; fill: #e5534b; text-anchor: middle; }
+
+/* ?debug: per-model table under the scene; the page may scroll */
+html:has(body.debug), body.debug { overflow: auto !important; height: auto !important; }
+.debug-panel { margin: 12px 12px 24px; background: #fff; border: 2px solid var(--edge); border-radius: 16px; padding: 6px 4px; overflow-x: auto; font-size: 12px; }
+.debug-panel table { border-collapse: collapse; width: 100%; text-align: center; }
+.debug-panel th, .debug-panel td { padding: 3px 2px; border-bottom: 1px solid var(--edge); white-space: nowrap; }
+.debug-meta { color: var(--muted); margin-top: 6px; direction: ltr; text-align: start; }

@@ -1,6 +1,6 @@
 import { drawKid, itemIcon, weatherIcon, colorOf } from './art.js';
 import { planOutfit, phasesOf, isRainy, levelIndex, LEVEL_NAMES, LEVEL_COLORS } from './outfit.js';
-import { resolveLocation, fetchForecast, dateKey, iconKind, demoDay } from './weather.js';
+import { resolveLocation, fetchForecast, fetchNearest, MODEL_NAMES, dateKey, iconKind, demoDay } from './weather.js';
 import { load, save, isReader } from './store.js';
 import { openSettings } from './settings.js';
 import { computeAlerts, baselineOf } from './alerts.js';
@@ -15,6 +15,7 @@ const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 
 const params = new URLSearchParams(location.search);
 const DEMO = params.get('demo');
 const DEMO_HOUR = params.has('hour') ? Number(params.get('hour')) : null;
+const DEBUG = params.has('debug'); // per-model temperatures under the scene
 
 let settings = load();
 // at night the screen dims only after this long without a touch (not on opening)
@@ -73,11 +74,27 @@ async function refresh() {
     state.loc = await resolveLocation(settings.location);
     state.forecast = await fetchForecast(state.loc);
     state.error = null;
+    if (DEBUG) state.nearest = await fetchNearest(state.loc).catch(() => null);
   } catch (e) {
     state.error = e;
   }
   state.fetchedAt = Date.now();
   render();
+}
+
+// ?debug: each model's air temperature per hour, the median, wind, the
+// feels-like the app uses, and the median from the nearest (sea) grid cell
+function debugPanel(day, key) {
+  const near = state.nearest?.[key];
+  const f = (x) => (x == null ? '–' : Math.round(x));
+  const rows = day.filter((h) => h.hour >= Math.max(0, settings.leaveHour - 2) && h.hour <= settings.returnHour).map((h) => {
+    const nh = near?.find((x) => x.hour === h.hour);
+    return `<tr><td>${h.hour}:00</td>${(h.models || []).map((t) => `<td>${f(t)}</td>`).join('')}` +
+      `<td><b>${f(h.temp)}</b></td><td>${f(h.wind)}</td><td><b>${f(h.feels)}</b></td><td>${f(nh?.temp)}</td></tr>`;
+  }).join('');
+  return `<div class="debug-panel"><table><thead><tr><th>שעה</th>${MODEL_NAMES.map((m) => `<th>${m}</th>`).join('')}` +
+    `<th>חציון</th><th>רוח</th><th>מורגש</th><th>ים</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<div class="debug-meta">${state.loc ? `${state.loc.lat.toFixed(3)}, ${state.loc.lon.toFixed(3)}` : ''} · ${key}</div></div>`;
 }
 
 function targetDay(n) {
@@ -123,6 +140,12 @@ function render() {
       scene(kids, planOutfit(win, 0, settings.rules), tomorrow, win);
   }
   app.innerHTML = header(tomorrow, date) + body;
+  if (DEBUG) {
+    // below the app (which keeps its one-screen layout); the page scrolls to it
+    const el = document.getElementById('debug') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'debug' }));
+    el.innerHTML = day ? debugPanel(day, key) : '';
+    document.body.classList.add('debug');
+  }
   bindGear();
   showHint();
 }
