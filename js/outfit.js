@@ -17,7 +17,7 @@ export const LEVEL_COLORS = ['#6f8fe8', '#7fb3f0', '#8fd6c8', '#b5df8a', '#f7cf4
 // hot (sandals) from 30°.
 // Bump RULES_VERSION when the defaults change so browsers holding the old
 // defaults pick up the new ones.
-const RULES_VERSION = 7;
+const RULES_VERSION = 8;
 const lvl = (max, shirt, bottom, shoes, extra = {}) => ({
   max, shirt, bottom, shoes, sweatshirt: false, coat: false, winter: false, cap: false, ...extra,
 });
@@ -25,9 +25,9 @@ export const defaultRules = () => ({
   v: RULES_VERSION,
   levels: [
     lvl(8, 'long', 'pants', 'sneakers', { sweatshirt: true, coat: true, winter: true }), // freezing
-    lvl(12, 'long', 'pants', 'sneakers', { sweatshirt: true, coat: true }), // very cold
-    lvl(16, 'long', 'pants', 'sneakers', { sweatshirt: true }), // cold
-    lvl(18, 'long', 'pants', 'sneakers'), // cool: a thin long-sleeve shirt
+    lvl(13, 'long', 'pants', 'sneakers', { sweatshirt: true, coat: true }), // very cold
+    lvl(17, 'long', 'pants', 'sneakers', { sweatshirt: true }), // cold
+    lvl(21, 'long', 'pants', 'sneakers'), // cool: a thin long-sleeve shirt (air temp; v8 after the NWS + nearest-cell switch)
     lvl(26, 'tee', 'pants', 'sneakers'), // pleasant: T-shirt, long trousers
     lvl(30, 'tee', 'shorts', 'sneakers', { cap: true }), // warm
     lvl(null, 'tee', 'shorts', 'sandals', { cap: true }), // hot
